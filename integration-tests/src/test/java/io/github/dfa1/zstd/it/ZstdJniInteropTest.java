@@ -241,15 +241,15 @@ class ZstdJniInteropTest {
             MemorySegment.copy(data, 0, src, ValueLayout.JAVA_BYTE, 0, data.length);
             MemorySegment dst = arena.allocate(chunk);
             ByteArrayOutputStream sink = new ByteArrayOutputStream();
-            long off = 0;
+            MemorySegment rest = src.asSlice(0, data.length); // src is at least 1 byte, even for an empty payload
             ZstdStreamResult r;
             do {
-                long n = Math.min(chunk, data.length - off);
-                boolean last = off + n == data.length;
-                r = cs.compress(dst, src.asSlice(off, n), last ? ZstdEndDirective.END : ZstdEndDirective.CONTINUE);
-                off += r.bytesConsumed();
-                sink.writeBytes(dst.asSlice(0, r.bytesProduced()).toArray(ValueLayout.JAVA_BYTE));
-            } while (off < data.length || !r.isComplete());
+                MemorySegment window = rest.asSlice(0, Math.min(chunk, rest.byteSize()));
+                boolean last = window.byteSize() == rest.byteSize();
+                r = cs.compress(dst, window, last ? ZstdEndDirective.END : ZstdEndDirective.CONTINUE);
+                rest = r.unconsumed(rest);
+                sink.writeBytes(r.produced(dst).toArray(ValueLayout.JAVA_BYTE));
+            } while (rest.byteSize() > 0 || !r.isComplete());
             return sink.toByteArray();
         }
 
@@ -258,13 +258,12 @@ class ZstdJniInteropTest {
             MemorySegment.copy(frame, 0, src, ValueLayout.JAVA_BYTE, 0, frame.length);
             MemorySegment dst = arena.allocate(chunk);
             ByteArrayOutputStream sink = new ByteArrayOutputStream();
-            long off = 0;
+            MemorySegment rest = src;
             ZstdStreamResult r;
             do {
-                long n = Math.min(chunk, frame.length - off);
-                r = ds.decompress(dst, src.asSlice(off, n));
-                off += r.bytesConsumed();
-                sink.writeBytes(dst.asSlice(0, r.bytesProduced()).toArray(ValueLayout.JAVA_BYTE));
+                r = ds.decompress(dst, rest.asSlice(0, Math.min(chunk, rest.byteSize())));
+                rest = r.unconsumed(rest);
+                sink.writeBytes(r.produced(dst).toArray(ValueLayout.JAVA_BYTE));
             } while (!r.isComplete());
             return sink.toByteArray();
         }

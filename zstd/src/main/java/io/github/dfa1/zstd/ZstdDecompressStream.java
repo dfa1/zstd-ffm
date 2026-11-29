@@ -64,8 +64,8 @@ public final class ZstdDecompressStream extends NativeObject implements ZstdDeco
 
     /// Decompresses as much of `src` as fits into `dst` in one step.
     ///
-    /// Advance the source by [ZstdStreamResult#bytesConsumed()] and read out
-    /// [ZstdStreamResult#bytesProduced()] bytes of `dst` after each call. The
+    /// After each call, read out [ZstdStreamResult#produced(MemorySegment)] and pass
+    /// [ZstdStreamResult#unconsumed(MemorySegment)] as the next source. The
     /// frame is fully decoded once a result is [ZstdStreamResult#isComplete()].
     ///
     /// @param dst native, writable destination buffer for decompressed bytes
@@ -79,7 +79,8 @@ public final class ZstdDecompressStream extends NativeObject implements ZstdDeco
         srcPos.set(Bindings.SIZE_T, 0, 0L);
         long remaining = NativeCall.checkReturnValue(() -> (long) Bindings.DECOMPRESS_STREAM_SIMPLE_ARGS.invokeExact(
                 ptr(), dst, dst.byteSize(), dstPos, src, src.byteSize(), srcPos));
-        return ZstdStreamResult.of(srcPos.get(Bindings.SIZE_T, 0), dstPos.get(Bindings.SIZE_T, 0), remaining);
+        return ZstdStreamResult.of(ZstdByteSize.of(srcPos.get(Bindings.SIZE_T, 0)),
+                ZstdByteSize.of(dstPos.get(Bindings.SIZE_T, 0)), ZstdByteSize.of(remaining));
     }
 
     /// Current native memory used by this stream's context, in bytes.

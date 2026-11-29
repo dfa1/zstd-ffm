@@ -2,6 +2,7 @@ package io.github.dfa1.zstd.it;
 
 import com.github.luben.zstd.ZstdOutputStream;
 import io.github.dfa1.zstd.Zstd;
+import io.github.dfa1.zstd.ZstdByteSize;
 import io.github.dfa1.zstd.ZstdCompressStream;
 import io.github.dfa1.zstd.ZstdCompressionLevel;
 import io.github.dfa1.zstd.ZstdDecompressStream;
@@ -202,24 +203,22 @@ class LargeMemoryMappedFileTest {
         byte[] scratch = new byte[CHUNK];
         try (ZstdCompressStream cs = Zstd.newCompressStream()) {
             cs.level(ZstdCompressionLevel.of(1));
-            long srcOff = 0;
-            long total = source.byteSize();
+            MemorySegment rest = source;
             ZstdStreamResult r;
             do {
-                MemorySegment srcSlice = source.asSlice(srcOff, total - srcOff);
-                r = cs.compress(dst, srcSlice, ZstdEndDirective.END);
-                srcOff += r.bytesConsumed();
-                drain(dst, r.bytesProduced(), scratch, frame);
+                r = cs.compress(dst, rest, ZstdEndDirective.END);
+                rest = r.unconsumed(rest);
+                drain(r.produced(dst), scratch, frame);
             } while (!r.isComplete());
         }
         return frame.toByteArray();
     }
 
-    /// Copies the first `produced` bytes of `dst` into `frame` via a reused
-    /// `scratch` array, avoiding a fresh allocation per streaming step.
-    private static void drain(MemorySegment dst, long produced, byte[] scratch, ByteArrayOutputStream frame) {
-        int n = (int) produced;
-        MemorySegment.copy(dst, JAVA_BYTE, 0, scratch, 0, n);
+    /// Copies `produced` into `frame` via a reused `scratch` array, avoiding a
+    /// fresh allocation per streaming step.
+    private static void drain(MemorySegment produced, byte[] scratch, ByteArrayOutputStream frame) {
+        int n = (int) produced.byteSize();
+        MemorySegment.copy(produced, JAVA_BYTE, 0, scratch, 0, n);
         frame.write(scratch, 0, n);
     }
 
@@ -233,27 +232,25 @@ class LargeMemoryMappedFileTest {
         MemorySegment.copy(frame, 0, src, JAVA_BYTE, 0, frame.length);
         MemorySegment dst = arena.allocate(CHUNK);
 
-        long outOff = 0;
+        ZstdByteSize outOff = ZstdByteSize.ZERO;
         try (ZstdDecompressStream ds = Zstd.newDecompressStream()) {
-            long srcOff = 0;
+            MemorySegment rest = src;
             ZstdStreamResult r;
             do {
-                MemorySegment srcSlice = src.asSlice(srcOff, frame.length - srcOff);
-                r = ds.decompress(dst, srcSlice);
-                srcOff += r.bytesConsumed();
-                outOff += verifyChunk(dst, r.bytesProduced(), outOff);
-            } while (srcOff < frame.length || !r.isComplete());
+                r = ds.decompress(dst, rest);
+                rest = r.unconsumed(rest);
+                verifyChunk(r.produced(dst), outOff.value());
+                outOff = outOff.plus(r.bytesProduced());
+            } while (rest.byteSize() > 0 || !r.isComplete());
         }
-        return outOff;
+        return outOff.value();
     }
 
-    /// Checks that `produced` bytes at the front of `dst` match the deterministic
-    /// content starting at absolute output offset `outOff`.
-    ///
-    /// @return `produced`, so callers can advance the running offset
-    private static long verifyChunk(MemorySegment dst, long produced, long outOff) {
-        for (long i = 0; i < produced; i++) {
-            byte actual = dst.get(JAVA_BYTE, i);
+    /// Checks that `produced` matches the deterministic content starting at
+    /// absolute output offset `outOff`.
+    private static void verifyChunk(MemorySegment produced, long outOff) {
+        for (long i = 0; i < produced.byteSize(); i++) {
+            byte actual = produced.get(JAVA_BYTE, i);
             byte expected = expectedByteAt(outOff + i);
             if (actual != expected) {
                 assertThat(actual)
@@ -261,6 +258,5 @@ class LargeMemoryMappedFileTest {
                         .isEqualTo(expected);
             }
         }
-        return produced;
     }
 }

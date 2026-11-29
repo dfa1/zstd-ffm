@@ -185,4 +185,77 @@ class ZstdByteSizeTest {
             assertThatThrownBy(result).isInstanceOf(ArithmeticException.class);
         }
     }
+
+    @Nested
+    class Plus {
+
+        @Test
+        void addsTheByteCounts() {
+            // Given
+            ZstdByteSize sut = ZstdByteSize.of(1024);
+
+            // When
+            ZstdByteSize result = sut.plus(ZstdByteSize.of(512));
+
+            // Then
+            assertThat(result).isEqualTo(ZstdByteSize.of(1536));
+        }
+
+        @Test
+        void zeroIsTheIdentity() {
+            // Given
+            ZstdByteSize sut = ZstdByteSize.of(42);
+
+            // When
+            ZstdByteSize result = ZstdByteSize.ZERO.plus(sut);
+
+            // Then
+            assertThat(result).isEqualTo(sut);
+            assertThat(ZstdByteSize.ZERO.value()).isZero();
+        }
+
+        @Test
+        void reachesLongMaxValueExactly() {
+            // Given
+            ZstdByteSize sut = ZstdByteSize.of(Long.MAX_VALUE - 1);
+
+            // When
+            ZstdByteSize result = sut.plus(ZstdByteSize.of(1));
+
+            // Then
+            assertThat(result.value()).isEqualTo(Long.MAX_VALUE);
+        }
+
+        @Test
+        void rejectsOverflow() {
+            // Given
+            ZstdByteSize sut = ZstdByteSize.of(Long.MAX_VALUE);
+
+            // When
+            ThrowingCallable result = () -> sut.plus(ZstdByteSize.of(1));
+
+            // Then
+            assertThatThrownBy(result).isInstanceOf(ArithmeticException.class);
+        }
+    }
+
+    @Nested
+    class CompareTo {
+
+        @ParameterizedTest
+        @ValueSource(longs = {0L, 1L, Integer.MAX_VALUE, Long.MAX_VALUE - 1})
+        void ordersByByteCount(long value) {
+            // Given
+            ZstdByteSize sut = ZstdByteSize.of(value);
+            ZstdByteSize larger = ZstdByteSize.of(value + 1);
+
+            // When
+            int result = sut.compareTo(larger);
+
+            // Then
+            assertThat(result).isNegative();
+            assertThat(larger.compareTo(sut)).isPositive();
+            assertThat(sut.compareTo(ZstdByteSize.of(value))).isZero();
+        }
+    }
 }

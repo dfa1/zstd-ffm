@@ -1,20 +1,29 @@
 package io.github.dfa1.zstd;
 
+import java.lang.foreign.MemorySegment;
 import java.util.Objects;
 
 /// Outcome of one zero-copy streaming step.
 ///
-/// The components are raw `long`s rather than [ZstdByteSize]: on this zero-copy
-/// path the byte counts feed straight into [java.lang.foreign.MemorySegment#asSlice(long, long)]
-/// on every step of a streaming loop, so they are left unboxed by design to keep
-/// the loop allocation-free. [#remaining()] is zstd's hint of work left, not a size.
+/// Every component is a [ZstdByteSize]. A streaming loop needs no raw offsets:
+/// [#produced(MemorySegment)] slices out the bytes just written, and
+/// [#unconsumed(MemorySegment)] is the source to pass to the next step.
+///
+/// {@snippet :
+/// ZstdStreamResult r;
+/// do {
+///     r = cs.compress(dst, src, ZstdEndDirective.END);
+///     sink.write(r.produced(dst));
+///     src = r.unconsumed(src);
+/// } while (!r.isComplete());
+/// }
 public final class ZstdStreamResult {
 
-    private final long bytesConsumed;
-    private final long bytesProduced;
-    private final long remaining;
+    private final ZstdByteSize bytesConsumed;
+    private final ZstdByteSize bytesProduced;
+    private final ZstdByteSize remaining;
 
-    private ZstdStreamResult(long bytesConsumed, long bytesProduced, long remaining) {
+    private ZstdStreamResult(ZstdByteSize bytesConsumed, ZstdByteSize bytesProduced, ZstdByteSize remaining) {
         this.bytesConsumed = bytesConsumed;
         this.bytesProduced = bytesProduced;
         this.remaining = remaining;
@@ -29,7 +38,7 @@ public final class ZstdStreamResult {
     ///                      the frame is incomplete; `0` means the directive (flush/end) or
     ///                      frame is fully done
     /// @return the new [ZstdStreamResult]
-    static ZstdStreamResult of(long bytesConsumed, long bytesProduced, long remaining) {
+    static ZstdStreamResult of(ZstdByteSize bytesConsumed, ZstdByteSize bytesProduced, ZstdByteSize remaining) {
         return new ZstdStreamResult(bytesConsumed, bytesProduced, remaining);
     }
 
@@ -37,21 +46,41 @@ public final class ZstdStreamResult {
     ///
     /// @return `true` if `remaining` is zero
     public boolean isComplete() {
-        return remaining == 0;
+        return remaining.value() == 0;
     }
 
     /// Bytes read from the source segment.
     ///
     /// @return bytes read from the source segment
-    public long bytesConsumed() {
+    public ZstdByteSize bytesConsumed() {
         return bytesConsumed;
     }
 
     /// Bytes written to the destination segment.
     ///
     /// @return bytes written to the destination segment
-    public long bytesProduced() {
+    public ZstdByteSize bytesProduced() {
         return bytesProduced;
+    }
+
+    /// The bytes this step wrote: the first [#bytesProduced()] bytes of `dst`.
+    ///
+    /// @param dst the destination segment passed to this step
+    /// @return a slice of `dst` holding the bytes just produced
+    /// @throws IndexOutOfBoundsException if `dst` is smaller than [#bytesProduced()],
+    ///         i.e. it is not the segment passed to this step
+    public MemorySegment produced(MemorySegment dst) {
+        return dst.asSlice(0, bytesProduced.value());
+    }
+
+    /// The part of `src` this step did not read: the source for the next step.
+    ///
+    /// @param src the source segment passed to this step
+    /// @return `src` without its first [#bytesConsumed()] bytes; empty once all of it was read
+    /// @throws IndexOutOfBoundsException if `src` is smaller than [#bytesConsumed()],
+    ///         i.e. it is not the segment passed to this step
+    public MemorySegment unconsumed(MemorySegment src) {
+        return src.asSlice(bytesConsumed.value());
     }
 
     /// Zstd's hint of work left: for compression the bytes still buffered for the current
@@ -59,7 +88,7 @@ public final class ZstdStreamResult {
     /// the directive (flush/end) or frame is fully done.
     ///
     /// @return the `remaining` component
-    public long remaining() {
+    public ZstdByteSize remaining() {
         return remaining;
     }
 
@@ -70,9 +99,9 @@ public final class ZstdStreamResult {
     @Override
     public boolean equals(Object o) {
         return o instanceof ZstdStreamResult other
-                && bytesConsumed == other.bytesConsumed
-                && bytesProduced == other.bytesProduced
-                && remaining == other.remaining;
+                && bytesConsumed.equals(other.bytesConsumed)
+                && bytesProduced.equals(other.bytesProduced)
+                && remaining.equals(other.remaining);
     }
 
     /// Hash code consistent with [#equals(Object)].
