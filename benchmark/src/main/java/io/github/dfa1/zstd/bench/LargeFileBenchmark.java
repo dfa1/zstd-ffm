@@ -1,6 +1,7 @@
 package io.github.dfa1.zstd.bench;
 
 import io.github.dfa1.zstd.Zstd;
+import io.github.dfa1.zstd.ZstdByteSize;
 import io.github.dfa1.zstd.ZstdCompressStream;
 import io.github.dfa1.zstd.ZstdCompressionLevel;
 import io.github.dfa1.zstd.ZstdEndDirective;
@@ -161,19 +162,19 @@ public class LargeFileBenchmark {
 
             MemorySegment dst = arena.allocate(CHUNK);
             ByteBuffer dstView = dst.asByteBuffer();
-            long srcOff = 0;
-            long total = source.byteSize();
+            MemorySegment rest = source;
+            ZstdByteSize consumed = ZstdByteSize.ZERO;
             ZstdStreamResult r;
             do {
-                MemorySegment srcSlice = source.asSlice(srcOff, total - srcOff);
-                r = cs.compress(dst, srcSlice, ZstdEndDirective.END);
-                srcOff += r.bytesConsumed().value();
+                r = cs.compress(dst, rest, ZstdEndDirective.END);
+                rest = r.unconsumed(rest);
+                consumed = consumed.plus(r.bytesConsumed());
                 dstView.clear().limit(r.bytesProduced().toArraySize());
                 while (dstView.hasRemaining()) {
                     out.write(dstView);
                 }
             } while (!r.isComplete());
-            return srcOff;
+            return consumed.value();
         }
     }
 

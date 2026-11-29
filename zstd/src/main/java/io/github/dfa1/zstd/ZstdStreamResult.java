@@ -1,11 +1,22 @@
 package io.github.dfa1.zstd;
 
+import java.lang.foreign.MemorySegment;
 import java.util.Objects;
 
 /// Outcome of one zero-copy streaming step.
 ///
-/// Every component is a [ZstdByteSize]; call [ZstdByteSize#value()] to advance a
-/// source offset or slice the destination.
+/// Every component is a [ZstdByteSize]. A streaming loop needs no raw offsets:
+/// [#produced(MemorySegment)] slices out the bytes just written, and
+/// [#unconsumed(MemorySegment)] is the source to pass to the next step.
+///
+/// {@snippet :
+/// ZstdStreamResult r;
+/// do {
+///     r = cs.compress(dst, src, ZstdEndDirective.END);
+///     sink.write(r.produced(dst));
+///     src = r.unconsumed(src);
+/// } while (!r.isComplete());
+/// }
 public final class ZstdStreamResult {
 
     private final ZstdByteSize bytesConsumed;
@@ -50,6 +61,26 @@ public final class ZstdStreamResult {
     /// @return bytes written to the destination segment
     public ZstdByteSize bytesProduced() {
         return bytesProduced;
+    }
+
+    /// The bytes this step wrote: the first [#bytesProduced()] bytes of `dst`.
+    ///
+    /// @param dst the destination segment passed to this step
+    /// @return a slice of `dst` holding the bytes just produced
+    /// @throws IndexOutOfBoundsException if `dst` is smaller than [#bytesProduced()],
+    ///         i.e. it is not the segment passed to this step
+    public MemorySegment produced(MemorySegment dst) {
+        return dst.asSlice(0, bytesProduced.value());
+    }
+
+    /// The part of `src` this step did not read: the source for the next step.
+    ///
+    /// @param src the source segment passed to this step
+    /// @return `src` without its first [#bytesConsumed()] bytes; empty once all of it was read
+    /// @throws IndexOutOfBoundsException if `src` is smaller than [#bytesConsumed()],
+    ///         i.e. it is not the segment passed to this step
+    public MemorySegment unconsumed(MemorySegment src) {
+        return src.asSlice(bytesConsumed.value());
     }
 
     /// Zstd's hint of work left: for compression the bytes still buffered for the current

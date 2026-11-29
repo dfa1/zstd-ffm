@@ -9,6 +9,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.io.ByteArrayOutputStream;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.nio.charset.StandardCharsets;
 
 import static io.github.dfa1.zstd.ZstdTestSupport.bytesOf;
@@ -78,15 +79,14 @@ class ZstdSegmentStreamTest {
 
                 MemorySegment src = segmentOf(arena, input);
                 MemorySegment dst = arena.allocate(chunk);
-                long srcOff = 0;
+                MemorySegment rest = src;
                 ZstdStreamResult r;
                 do {
-                    MemorySegment srcSlice = src.asSlice(srcOff, input.length - srcOff);
                     r = compress
-                            ? cs.compress(dst, srcSlice, ZstdEndDirective.END)
-                            : ds.decompress(dst, srcSlice);
-                    srcOff += r.bytesConsumed().value();
-                    collected.writeBytes(bytesOf(dst, r.bytesProduced().value()));
+                            ? cs.compress(dst, rest, ZstdEndDirective.END)
+                            : ds.decompress(dst, rest);
+                    rest = r.unconsumed(rest);
+                    collected.writeBytes(r.produced(dst).toArray(ValueLayout.JAVA_BYTE));
                 } while (!r.isComplete());
                 return collected.toByteArray();
             }

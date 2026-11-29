@@ -64,8 +64,8 @@ public final class ZstdDecompressStream extends NativeObject implements ZstdDeco
 
     /// Decompresses as much of `src` as fits into `dst` in one step.
     ///
-    /// Advance the source by [ZstdStreamResult#bytesConsumed()] and read out
-    /// [ZstdStreamResult#bytesProduced()] bytes of `dst` after each call. The
+    /// After each call, read out [ZstdStreamResult#produced(MemorySegment)] and pass
+    /// [ZstdStreamResult#unconsumed(MemorySegment)] as the next source. The
     /// frame is fully decoded once a result is [ZstdStreamResult#isComplete()].
     ///
     /// @param dst native, writable destination buffer for decompressed bytes

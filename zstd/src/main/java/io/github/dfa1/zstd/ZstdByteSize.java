@@ -11,7 +11,10 @@ import java.util.Optional;
 /// while others end up sizing a `byte[]` and so must additionally fit an `int`
 /// (e.g. [Zstd#decompress(byte[], ZstdByteSize)]). The latter narrow with
 /// [#toArraySize()] rather than silently truncating.
-public final class ZstdByteSize {
+public final class ZstdByteSize implements Comparable<ZstdByteSize> {
+
+    /// Zero bytes: the starting point for a running total built with [#plus(ZstdByteSize)].
+    public static final ZstdByteSize ZERO = new ZstdByteSize(0);
 
     // zstd's own sentinels for "not stored" / "error" on a frame-content-size
     // read (ZSTD_CONTENTSIZE_UNKNOWN / ZSTD_CONTENTSIZE_ERROR) — an implementation
@@ -68,6 +71,26 @@ public final class ZstdByteSize {
     /// @throws ArithmeticException      if `value * 1024 * 1024` overflows a `long`
     public static ZstdByteSize ofMiB(long value) {
         return new ZstdByteSize(Math.multiplyExact(value, 1024L * 1024L));
+    }
+
+    /// The sum of this size and `other`, for running totals such as the bytes a
+    /// streaming loop has consumed so far.
+    ///
+    /// @param other the size to add
+    /// @return a size of `this.value() + other.value()` bytes
+    /// @throws ArithmeticException if the sum overflows a `long`
+    public ZstdByteSize plus(ZstdByteSize other) {
+        return new ZstdByteSize(Math.addExact(value, other.value));
+    }
+
+    /// Orders sizes by their byte count.
+    ///
+    /// @param other the size to compare with
+    /// @return a negative number, zero, or a positive number as this size is
+    ///         smaller than, equal to, or larger than `other`
+    @Override
+    public int compareTo(ZstdByteSize other) {
+        return Long.compare(value, other.value);
     }
 
     /// Wraps a `ZSTD_getFrameContentSize` / `ZSTD_findDecompressedSize` /

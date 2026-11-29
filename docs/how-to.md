@@ -206,22 +206,23 @@ bounded memory, no heap bounce (unlike `ZstdOutputStream` / `ZstdInputStream`, w
 copy through `byte[]` to fit `java.io`).
 
 Each step processes as much of `src` as fits in `dst` and reports a
-`ZstdStreamResult` (`bytesConsumed`, `bytesProduced`, `remaining`, each a `ZstdByteSize`). Advance the
-source, drain `dst`, and for compression finish with `ZstdEndDirective.END` until
-`isComplete()`:
+`ZstdStreamResult`. Drain `r.produced(dst)`, continue from `r.unconsumed(src)`,
+and for compression finish with `ZstdEndDirective.END` until `isComplete()`:
 
 ```java
 try (ZstdCompressStream cs = Zstd.newCompressStream()) {
     cs.level(level);
-    long off = 0;
     ZstdStreamResult r;
     do {
-        r = cs.compress(dst, src.asSlice(off), ZstdEndDirective.END);
-        off += r.bytesConsumed().value();
-        sink.write(dst.asSlice(0, r.bytesProduced().value()));
+        r = cs.compress(dst, src, ZstdEndDirective.END);
+        sink.write(r.produced(dst));
+        src = r.unconsumed(src);
     } while (!r.isComplete());
 }
 ```
+
+The counts behind those slices (`bytesConsumed()`, `bytesProduced()`,
+`remaining()`) are `ZstdByteSize`; sum them with `plus` for a running total.
 
 Both drivers take an optional `ZstdDictionary`. Decompression mirrors the loop,
 calling `decompress(dst, src)` until a result `isComplete()`.
@@ -237,11 +238,10 @@ try (ZstdCompressStream cs = Zstd.newCompressStream()) {
     cs.level(level);
     MemorySegment in  = MemorySegment.ofBuffer(pooledSrc); // e.g. Netty ByteBuf.nioBuffer()
     MemorySegment out = MemorySegment.ofBuffer(pooledDst);
-    long off = 0;
     ZstdStreamResult r;
     do {
-        r = cs.compress(out, in.asSlice(off), ZstdEndDirective.FLUSH);
-        off += r.bytesConsumed().value();
+        r = cs.compress(out, in, ZstdEndDirective.FLUSH);
+        in = r.unconsumed(in);
         channel.write(pooledDst.slice(0, r.bytesProduced().toArraySize()));
     } while (!r.isComplete());                             // input consumed and fully flushed
 }

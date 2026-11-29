@@ -20,9 +20,9 @@ import java.lang.invoke.VarHandle;
 ///     cs.level(level); // configure inside the try: a failing setter can't leak cs
 ///     ZstdStreamResult r;
 ///     do {
-///         r = cs.compress(dst, src.asSlice(srcOff), ZstdEndDirective.END);
-///         srcOff += r.bytesConsumed().value();
-///         sink.write(dst.asSlice(0, r.bytesProduced().value()));
+///         r = cs.compress(dst, src, ZstdEndDirective.END);
+///         sink.write(r.produced(dst));
+///         src = r.unconsumed(src);
 ///     } while (!r.isComplete());
 /// }
 /// }
@@ -88,8 +88,8 @@ public final class ZstdCompressStream extends NativeObject implements ZstdCompre
 
     /// Compresses as much of `src` as fits into `dst` in one step.
     ///
-    /// Advance the source by [ZstdStreamResult#bytesConsumed()] and write out
-    /// [ZstdStreamResult#bytesProduced()] bytes of `dst` after each call. With
+    /// After each call, write out [ZstdStreamResult#produced(MemorySegment)] and pass
+    /// [ZstdStreamResult#unconsumed(MemorySegment)] as the next source. With
     /// [ZstdEndDirective#END], repeat until [ZstdStreamResult#isComplete()].
     ///
     /// @param dst       native, writable destination buffer for compressed bytes
