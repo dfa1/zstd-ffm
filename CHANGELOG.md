@@ -6,6 +6,8 @@ git tags, which trigger publication to Maven Central.
 
 ## [Unreleased]
 
+## [0.18] - 2026-11-30
+
 ### Added
 - `maxBlockSize(ZstdByteSize)` (1 KiB–128 KiB, experimental upstream) on both settings: the compressor
   caps its block size and the decoder rejects larger blocks, so capped streaming decoders use less memory. ([#160](https://github.com/dfa1/zstd-ffm/issues/160))
@@ -511,4 +513,4 @@ zstd-jni for a smaller decompress-side gain.
 
 - [First release: JDK 25 FFM bindings for Zstandard 1.5.7, built with `zig cc`](https://github.com/dfa1/zstd-ffm/releases/tag/v0.1)
 
-[Unreleased]: https://github.com/dfa1/zstd-ffm/compare/v0.17...HEAD
+[Unreleased]: https://github.com/dfa1/zstd-ffm/compare/v0.18...HEAD
