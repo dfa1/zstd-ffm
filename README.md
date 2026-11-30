@@ -95,7 +95,7 @@ bindings plus every platform's native library:
 <dependency>
   <groupId>io.github.dfa1.zstd</groupId>
   <artifactId>zstd-platform</artifactId>
-  <version>0.17</version>
+  <version>0.18</version>
 </dependency>
 ```
 
