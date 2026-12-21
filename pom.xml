@@ -62,14 +62,14 @@
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<maven.compiler.release>25</maven.compiler.release>
 		<central-publishing-plugin.version>0.12.0</central-publishing-plugin.version>
-		<flatten-maven-plugin.version>1.10.0</flatten-maven-plugin.version>
+		<flatten-maven-plugin.version>1.10.1</flatten-maven-plugin.version>
 		<maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
 		<maven-source-plugin.version>3.4.0</maven-source-plugin.version>
 		<maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
 		<maven-release-plugin.version>3.3.1</maven-release-plugin.version>
 		<maven-jar-plugin.version>3.5.1</maven-jar-plugin.version>
 		<jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
-		<pitest-maven.version>1.30.2</pitest-maven.version>
+		<pitest-maven.version>1.31.0</pitest-maven.version>
 		<pitest-junit5-plugin.version>1.2.3</pitest-junit5-plugin.version>
 		<sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
 
@@ -211,7 +211,7 @@
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
 					<artifactId>maven-surefire-plugin</artifactId>
-					<version>3.6.1</version>
+					<version>3.7.0</version>
 					<configuration>
 						<!-- @{argLine} carries JaCoCo's agent when the coverage profile is
 						     active (empty otherwise); the native-access flag is always on. -->
@@ -226,7 +226,7 @@
 				<plugin>
 					<groupId>org.codehaus.mojo</groupId>
 					<artifactId>exec-maven-plugin</artifactId>
-					<version>3.7.0</version>
+					<version>3.8.0</version>
 				</plugin>
 				<plugin>
 					<groupId>org.apache.maven.plugins</groupId>
@@ -254,7 +254,7 @@
 						<dependency>
 							<groupId>com.puppycrawl.tools</groupId>
 							<artifactId>checkstyle</artifactId>
-							<version>14.4.0</version>
+							<version>14.5.0</version>
 						</dependency>
 					</dependencies>
 				</plugin>
